@@ -295,7 +295,7 @@ def render(c):
               f'        hide_ip\n        hide_via\n        probe_resistance\n'
               f'    }}\n'
               f'    root * /usr/share/caddy\n    file_server\n}}\n')
-        write_text(STATE / 'Caddyfile', cf, 0o600)
+        write_text(STATE / 'Caddyfile', cf, 0o644)
     elif (STATE / 'Caddyfile').exists():
         (STATE / 'Caddyfile').unlink()
     write_text(PORTS, (f"XRAY_PORT={c['xray_port']}\nMIERU_PORT={c['mieru_port']}\n"
