@@ -143,6 +143,20 @@ class PortableVPNTests(unittest.TestCase):
         self.assertIn('COMPOSE_PROFILES=naive',(self.root/'.env').read_text())
         self.assertEqual(after['host'],'198.51.100.123')
 
+    def test_complete_mihomo_profile_with_naive_and_rules(self):
+        self.cli('init', '--host', '203.0.113.10', '--sni', 'www.microsoft.com',
+                 '--naive-domain', 'vpn.example.org')
+        profile = (self.root / 'state/clients/owner/mihomo-nodes.yaml').read_text()
+        self.assertEqual(profile.count('\nproxies:'), 1)
+        self.assertEqual(profile.count('\nproxy-groups:'), 1)
+        self.assertEqual(profile.count('\nrules:'), 1)
+        self.assertIn('support-x25519mlkem768: true', profile)
+        self.assertIn('name: "portable-owner-Naive"', profile)
+        self.assertIn('port: 1081', profile)
+        self.assertIn('DOMAIN-SUFFIX,youtube.com,PROXY', profile)
+        self.assertIn('DOMAIN-SUFFIX,chatgpt.com,PROXY', profile)
+        self.assertTrue(profile.rstrip().endswith('- MATCH,DIRECT'))
+
     def test_enable_naive_later(self):
         self.init()
         self.assertFalse((self.root/'state/Caddyfile').exists())

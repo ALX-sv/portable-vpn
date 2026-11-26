@@ -218,7 +218,18 @@ def client_files(c, u):
         naive_client = {'listen': 'socks://127.0.0.1:1081', 'proxy': naive_url}
         write_text(folder / 'naive-client.json', json.dumps(naive_client, indent=2) + '\n')
         write_text(folder / 'naive-url.txt', naive_url + '\n')
-    nodes = f'''# Copy nodes under proxies: (do not publish)
+    # These local SOCKS credentials are NOT part of mihomo: the external Naive
+    # executable must already be running on the same Windows machine.
+    naive_node = '''  - name: "''' + label + '''-Naive"
+    type: socks5
+    server: 127.0.0.1
+    port: 1081
+    udp: false
+''' if c.get('naive_domain') else ''
+    naive_group_item = f'      - "{label}-Naive"\n' if c.get('naive_domain') else ''
+    nodes = f'''# PRIVATE CLIENT PROFILE - contains credentials: NEVER commit this file.
+# Naive SOCKS 127.0.0.1:1081 requires the separate Naive client running locally.
+# Windows Clash Verge: Rule Mode + System Proxy; TUN is optional.
 proxies:
   - name: {json.dumps(label + '-REALITY')}
     type: vless
@@ -233,6 +244,7 @@ proxies:
     reality-opts:
       public-key: {json.dumps(c['public_key'])}
       short-id: {json.dumps(c['short_id'])}
+      support-x25519mlkem768: true
   - name: {json.dumps(label + '-Mieru')}
     type: mieru
     server: {json.dumps(c['host'])}
@@ -242,6 +254,70 @@ proxies:
     username: {json.dumps(u['name'])}
     password: {json.dumps(u['mieru_password'])}
     multiplexing: MULTIPLEXING_LOW
+{naive_node}
+proxy-groups:
+  - name: "PROXY"
+    type: select
+    proxies:
+      - {json.dumps(label + '-REALITY')}
+      - {json.dumps(label + '-Mieru')}
+{naive_group_item}      - "AUTO"
+      - "DIRECT"
+  - name: "AUTO"
+    type: url-test
+    proxies:
+      - {json.dumps(label + '-REALITY')}
+      - {json.dumps(label + '-Mieru')}
+{naive_group_item}    url: "https://cp.cloudflare.com/generate_204"
+    interval: 300
+rules:
+      # Local networks / Radmin VPN
+      - IP-CIDR,127.0.0.0/8,DIRECT,no-resolve
+      - IP-CIDR,10.0.0.0/8,DIRECT,no-resolve
+      - IP-CIDR,172.16.0.0/12,DIRECT,no-resolve
+      - IP-CIDR,192.168.0.0/16,DIRECT,no-resolve
+      - IP-CIDR,26.0.0.0/8,DIRECT,no-resolve
+      # OpenAI / ChatGPT
+      - DOMAIN-SUFFIX,chatgpt.com,PROXY
+      - DOMAIN-SUFFIX,openai.com,PROXY
+      - DOMAIN-SUFFIX,oaistatic.com,PROXY
+      - DOMAIN-SUFFIX,oaiusercontent.com,PROXY
+      # YouTube
+      - DOMAIN-SUFFIX,youtube.com,PROXY
+      - DOMAIN-SUFFIX,youtu.be,PROXY
+      - DOMAIN-SUFFIX,googlevideo.com,PROXY
+      - DOMAIN-SUFFIX,ytimg.com,PROXY
+      - DOMAIN-SUFFIX,youtube-nocookie.com,PROXY
+      - DOMAIN-SUFFIX,youtubei.googleapis.com,PROXY
+      # Discord
+      - DOMAIN-SUFFIX,discord.com,PROXY
+      - DOMAIN-SUFFIX,discord.gg,PROXY
+      - DOMAIN-SUFFIX,discordapp.com,PROXY
+      - DOMAIN-SUFFIX,discordapp.net,PROXY
+      - DOMAIN-SUFFIX,discordcdn.com,PROXY
+      - DOMAIN-SUFFIX,discord.media,PROXY
+      # Telegram
+      - DOMAIN-SUFFIX,telegram.org,PROXY
+      - DOMAIN-SUFFIX,telegram.me,PROXY
+      - DOMAIN-SUFFIX,t.me,PROXY
+      - DOMAIN-SUFFIX,telesco.pe,PROXY
+      - DOMAIN-SUFFIX,telegra.ph,PROXY
+      # TikTok
+      - DOMAIN-SUFFIX,tiktok.com,PROXY
+      - DOMAIN-SUFFIX,tiktokcdn.com,PROXY
+      - DOMAIN-SUFFIX,tiktokv.com,PROXY
+      - DOMAIN-SUFFIX,byteoversea.com,PROXY
+      - DOMAIN-SUFFIX,ibytedtos.com,PROXY
+      # Twitch
+      - DOMAIN-SUFFIX,twitch.tv,PROXY
+      - DOMAIN-SUFFIX,ttvnw.net,PROXY
+      - DOMAIN-SUFFIX,jtvnw.net,PROXY
+      - DOMAIN-SUFFIX,twitchcdn.net,PROXY
+      # Pinterest
+      - DOMAIN-SUFFIX,pinterest.com,PROXY
+      - DOMAIN-SUFFIX,pinimg.com,PROXY
+      # Everything else goes direct
+      - MATCH,DIRECT
 '''
     write_text(folder / 'mihomo-nodes.yaml', nodes)
     return link
