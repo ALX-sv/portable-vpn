@@ -1,0 +1,15 @@
+state/
+.env
+*.tar.gz
+*.tgz
+__pycache__/
+.pytest_cache/
+backups/
+*.age
+*.pem
+*.key
+*.log
+*.bak
+*.swp
+.idea/
+.vscode/

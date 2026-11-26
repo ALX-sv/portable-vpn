@@ -1,0 +1,52 @@
+name: Portable VPN v5 CI (no production secrets)
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+jobs:
+  validate:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Bash syntax
+        run: bash -n install.sh vpn.sh scripts/doctor.sh scripts/install-usage-timer.sh
+      - name: Python tests
+        run: |
+          python3 -m compileall -q scripts tests
+          python3 -m unittest discover -s tests -v
+      - name: Temporary test credentials
+        run: |
+          python3 scripts/vpnctl.py init --host 203.0.113.10 --sni www.microsoft.com
+          python3 scripts/vpnctl.py user add family1
+      - name: Compose schema check
+        run: docker compose config --quiet
+      - name: Xray config parser
+        run: docker compose run --rm --no-deps xray run -test -config /usr/local/etc/xray/config.json
+      - name: Build Mieru image
+        run: docker compose build mieru
+      - name: Start and inspect local stats API
+        run: |
+          docker compose up -d
+          sleep 5
+          docker compose exec -T xray xray api statsquery --server=127.0.0.1:10085 -pattern 'user>>>'
+          docker compose exec -T mieru mita get users
+          python3 scripts/usage.py collect
+          python3 scripts/usage.py report
+      - name: Logs on failure
+        if: failure()
+        run: docker compose logs --tail=100 || true
+
+  naive-config:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Generate test credentials (no production secrets)
+        run: python3 scripts/vpnctl.py init --host 203.0.113.10 --sni www.microsoft.com --naive-domain vpn.example.net
+      - name: Add and disable independent accounts
+        run: |
+          python3 scripts/vpnctl.py user add mother
+          python3 scripts/vpnctl.py user disable mother
+      - name: Build Naive Caddy fork
+        run: docker compose build naive
+      - name: Validate Caddyfile without contacting ACME
+        run: docker compose run --rm --no-deps naive caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile

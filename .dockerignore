@@ -1,0 +1,9 @@
+state
+.env
+*.tar.gz
+*.tgz
+.git
+.github
+backups
+*.age
+__pycache__
